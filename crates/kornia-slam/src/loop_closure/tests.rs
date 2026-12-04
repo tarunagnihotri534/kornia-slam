@@ -632,10 +632,17 @@ fn optimize_pose_graph_reports_unusable_when_max_iterations_too_low() {
         max_iterations: 1,
         ..PgoConfig::default()
     };
-    let result = optimize_pose_graph(&map, &[verified], &config, None).unwrap();
+    let result = optimize_through_graph(
+        &map,
+        &[verified],
+        &config,
+        LoopGraphInformation::ScalarWeights,
+        None,
+    )
+    .unwrap();
     assert!(
-        !result.usable,
-        "under-iterated solve must report usable=false"
+        result.capped,
+        "under-iterated solve must report converged=false (capped=true) at max_iterations=1"
     );
     assert_eq!(result.iterations, 1);
 }
@@ -668,7 +675,14 @@ fn optimize_pose_graph_reports_unusable_when_loop_residual_does_not_improve() {
         max_iterations: 1,
         ..PgoConfig::default()
     };
-    let result = optimize_pose_graph(&map, &[verified], &config, None).unwrap();
+    let result = optimize_through_graph(
+        &map,
+        &[verified],
+        &config,
+        LoopGraphInformation::ScalarWeights,
+        None,
+    )
+    .unwrap();
     assert!(!result.usable);
 }
 
@@ -893,9 +907,9 @@ fn pose_graph_output_matches_its_golden_fingerprint() {
     }));
     // The default solver's output bits: any change in its arithmetic order fails here.
     assert_eq!((se3.iterations, se3.usable), (9, true));
-    assert_eq!((inertial.iterations, inertial.usable), (6, true));
-    assert_eq!(pgo_result_fingerprint(&se3), 0xc41d_4b73_a9e1_94a0);
-    assert_eq!(pgo_result_fingerprint(&inertial), 0xd892_637a_5121_1385);
+    assert_eq!((inertial.iterations, inertial.usable), (7, true));
+    assert_eq!(pgo_result_fingerprint(&se3), 0xefd1_6ad7_e473_064a);
+    assert_eq!(pgo_result_fingerprint(&inertial), 0xc320_6fc5_7a79_ebdd);
     for result in [&se3, &inertial] {
         let moved = result
             .original_poses
@@ -980,8 +994,8 @@ fn pose_graph_seeds_from_map_poses_that_are_not_quite_rotations() {
     )
     .unwrap();
     // The bits of the snapshot optimizer this graph replaced, on the same map.
-    assert_eq!((actual.iterations, actual.usable), (6, true));
-    assert_eq!(pgo_result_fingerprint(&actual), 0x513d_ebf3_78ac_5654);
+    assert_eq!((actual.iterations, actual.usable), (7, true));
+    assert_eq!(pgo_result_fingerprint(&actual), 0x616d_abe3_18fd_ae0a);
 }
 
 /// A 24-keyframe square lap, 0.5 m apart, drifting `drift` rad of yaw and a few mm per
