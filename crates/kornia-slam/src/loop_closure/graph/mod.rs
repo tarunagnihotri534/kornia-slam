@@ -330,6 +330,33 @@ impl PoseGraph {
             gradient_tolerance: self.config.gradient_tolerance,
             initial_lambda: self.config.initial_lambda,
         };
+        if let Some(dump_dir) = std::env::var_os("KORNIA_PGO_DUMP") {
+            let dump_path = std::path::Path::new(&dump_dir);
+            let dump_edges: Vec<kornia_3d::pgo::PgoEdge> = self
+                .edges()
+                .map(|edge| kornia_3d::pgo::PgoEdge {
+                    pose_a: edge.from.0,
+                    pose_b: edge.to.0,
+                    t_ab_meas: pose_to_se3(&edge.measurement),
+                    weight: (1.0 / edge.sigma_m) as f32,
+                })
+                .collect();
+            let gravity = match self.config.manifold {
+                GraphManifold::Se3 => None,
+                GraphManifold::Gravity(g) => Some(g),
+            };
+            if let Err(error) = crate::loop_closure::pose_graph::dump_pose_graph(
+                dump_path,
+                &poses,
+                &dump_edges,
+                gravity,
+            ) {
+                eprintln!(
+                    "warning: failed to dump PGO graph to {}: {error}",
+                    dump_path.display()
+                );
+            }
+        }
         let solver = |error: SparsePgoError| PoseGraphError::Solver(error.to_string());
         let result: SparsePgoResult = match self.config.manifold {
             GraphManifold::Se3 => {
